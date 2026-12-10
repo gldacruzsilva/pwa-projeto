@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   TextField,
@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { apiUrl } from '../../../services/api';
 
 interface OrdersListTabProps {
+  isActive: boolean;
   initialOrderId: number | null;
   onOrderOpened: () => void;
   onRegisterProduct: (barcode: string) => void;
@@ -40,7 +41,7 @@ interface ComandaBanco {
   itens_restantes?: number | string;
 }
 
-export default function OrdersListTab({ initialOrderId, onOrderOpened, onRegisterProduct }: OrdersListTabProps) {
+export default function OrdersListTab({ isActive, initialOrderId, onOrderOpened, onRegisterProduct }: OrdersListTabProps) {
   const [orders, setOrders] = useState<ComandaBanco[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
@@ -50,29 +51,31 @@ export default function OrdersListTab({ initialOrderId, onOrderOpened, onRegiste
   // 🟢 Controle do Modal de Exclusão customizado
   const [orderToDelete, setOrderToDelete] = useState<{ id: number, name: string } | null>(null);
 
- const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     try {
-     const response = await fetch(apiUrl('/api/comandas'));
+      const response = await fetch(apiUrl('/api/comandas'));
       if (response.ok) {
         const data = await response.json();
         setOrders(Array.isArray(data) ? data : data.comandas || data.data || []);
-       setLoadError(false);
-     } else {
-       throw new Error(`Falha ao carregar comandas: ${response.status}`);
+        setLoadError(false);
+      } else {
+        throw new Error(`Falha ao carregar comandas: ${response.status}`);
       }
     } catch (error) {
-     console.error('Erro ao carregar comandas do banco de dados.', error);
-     setLoadError(true);
-   } finally {
-     setIsLoading(false);
+      console.error('Erro ao carregar comandas do banco de dados.', error);
+      setLoadError(true);
+    } finally {
+      setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchOrders(); 
-    const interval = setInterval(fetchOrders, 2000); 
-    return () => clearInterval(interval); 
-  }, []);
+    if (!isActive) return;
+    setIsLoading(true);
+    fetchOrders();
+    const interval = setInterval(fetchOrders, 2000);
+    return () => clearInterval(interval);
+  }, [fetchOrders, isActive]);
 
   useEffect(() => {
     if (initialOrderId === null) return;
@@ -134,7 +137,7 @@ const filteredOrders = orders.filter(order => {
       />
 
       {/* LISTA DE COMANDAS */}
-      {isLoading ? (
+      {isLoading && orders.length === 0 ? (
         <Box display="flex" justifyContent="center" py={4}>
           <CircularProgress size={28} aria-label="Carregando comandas" />
         </Box>

@@ -1,14 +1,12 @@
 import { useState, useEffect } from 'react';
 import { 
   Box, TextField, Button, Paper, Typography, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, IconButton, Alert, Autocomplete, 
-  Dialog, DialogTitle, DialogContent, DialogActions, MenuItem,
+  TableContainer, TableHead, TableRow, IconButton, Autocomplete, MenuItem,
   Card, CardContent, useMediaQuery, useTheme, 
   Tooltip
 } from '@mui/material';
-import { Add, Delete, AddCircleOutline, HelpOutline } from '@mui/icons-material';
+import { Add, Delete, HelpOutline } from '@mui/icons-material';
 import { toast } from 'sonner';
-import ProductImagePicker from '../../components/ProductImagePicker';
 import { apiUrl } from '../../../services/api';
 
 export default function StockReceiptPage() {
@@ -17,8 +15,6 @@ export default function StockReceiptPage() {
   const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
   const [barcode, setBarcode] = useState('');
   const [productList, setProductList] = useState<any[]>([]);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [novoProduto, setNovoProduto] = useState({ codp: '', nome: '', preco: '', preco_custo: '', imagem: '' });
 
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
@@ -33,56 +29,19 @@ export default function StockReceiptPage() {
       const resposta = await fetch(apiUrl('/api/produtos'));
       if (resposta.ok) {
         const dados = await resposta.json();
-        setProductList(Array.isArray(dados) ? dados : dados.produtos || []);
+        const produtos = Array.isArray(dados) ? dados : dados.produtos || [];
+        setProductList(produtos.sort((a: any, b: any) =>
+          String(a.nome ?? '').localeCompare(String(b.nome ?? ''), 'pt-BR', { sensitivity: 'base', numeric: true })
+          || String(a.lote ?? '1').localeCompare(String(b.lote ?? '1'), 'pt-BR', { numeric: true })
+        ));
       }
     } catch (erro) { toast.error('Erro de conexão.'); }
   };
 
   useEffect(() => { buscarProdutos(); }, []);
 
-  // 🟢 BLOQUEADORES DE TECLADO (A blindagem mágica)
-  const blockInvalidInteger = (e: React.KeyboardEvent) => {
-    if (['-', '+', 'e', 'E', '.', ','].includes(e.key)) e.preventDefault();
-  };
-
   const blockInvalidDecimal = (e: React.KeyboardEvent) => {
     if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault();
-  };
-
-  const handleCadastrarNovoProduto = async () => {
-    if (!novoProduto.codp.trim() || !novoProduto.nome.trim()) return toast.error('Preencha os campos obrigatórios!');
-    
-    if (Number(novoProduto.codp) <= 0) return toast.error('O Código não pode ser zero.');
-    // 🟢 Trata vírgulas antes de salvar no banco
-    const precoVendaFMT = Number(String(novoProduto.preco).replace(',', '.') || 0);
-    const precoCustoFMT = Number(String(novoProduto.preco_custo).replace(',', '.') || 0);
-
-    try {
-      const resposta = await fetch(apiUrl('/api/produtos'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          codp: parseInt(novoProduto.codp), 
-          nome: novoProduto.nome, 
-          preco_venda: precoVendaFMT,
-          preco_custo: precoCustoFMT, 
-          lote: '1',
-          qtde_estoque: 0,
-          imagem: novoProduto.imagem || null,
-          descricao: 'ENTRADA: Cadastro de Novo Produto no Sistema', 
-          codu: usuarioAtual.codu 
-        })
-      });
-      if (resposta.ok) {
-        toast.success('Produto cadastrado!');
-        setModalOpen(false);
-        setNovoProduto({ codp: '', nome: '', preco: '', preco_custo: '', imagem: '' });
-        buscarProdutos();
-      } else { 
-        const errorData = await resposta.json().catch(() => ({}));
-        toast.error(`Erro: ${errorData.detalhe || errorData.mensagem || 'Falha ao cadastrar produto.'}`);
-      }
-    } catch (erro) { toast.error('Erro de conexão ao cadastrar.'); }
   };
 
   const adicionarNaTabela = (product: any, qty: number, tipo: 'entrada' | 'saida') => {
@@ -234,29 +193,6 @@ export default function StockReceiptPage() {
               <HelpOutline fontSize="small" />
             </IconButton>
           </Tooltip>
-        </Box>
-
-        {/* 🟢 BOTÃO MOVIDO PARA CÁ COM ANIMAÇÃO */}
-        <Box mb={4} display="flex" justifyContent="flex-start">
-          <Button 
-            variant="outlined" 
-            startIcon={<AddCircleOutline />} 
-            onClick={() => setModalOpen(true)}
-            sx={{
-              transition: 'all 0.2s ease-in-out',
-              '&:hover': {
-                backgroundColor: 'primary.main',
-                color: 'white',
-                transform: 'scale(1.02)',
-                boxShadow: 2,
-              },
-              '&:active': {
-                transform: 'scale(0.95)',
-              }
-            }}
-          > 
-            Cadastrar Novo Produto 
-          </Button>
         </Box>
 
         <Typography variant="subtitle2" sx={{ mb: 2, color: 'text.secondary', fontWeight: 'bold' }}> Adicionar por Código </Typography>
@@ -450,45 +386,6 @@ export default function StockReceiptPage() {
         </Paper>
       )}
 
-      {/* 🟢 MODAL COM PREÇOS FORMATADOS E BLINDADOS */}
-      <Dialog open={modalOpen} onClose={() => setModalOpen(false)} maxWidth="sm" fullWidth fullScreen={isMobile}>
-        <DialogTitle>Cadastrar Novo Produto</DialogTitle>
-        <DialogContent dividers>
-          <Box display="flex" flexDirection="column" gap={3} mt={1}>
-            <TextField 
-              label="Código (Barras)" fullWidth type="text" value={novoProduto.codp} 
-              onChange={(e) => setNovoProduto({ ...novoProduto, codp: e.target.value.replace(/\D/g, '') })} 
-              inputProps={{ inputMode: 'numeric' }} 
-            />
-            <TextField 
-              label="Nome" fullWidth value={novoProduto.nome} 
-              onChange={(e) => setNovoProduto({ ...novoProduto, nome: e.target.value })} 
-            />
-            <Box display="flex" gap={2}>
-              <TextField 
-                label="Preço Custo (R$)" fullWidth type="text" value={novoProduto.preco_custo} 
-                onChange={(e) => setNovoProduto({ ...novoProduto, preco_custo: e.target.value })} 
-                onKeyDown={blockInvalidDecimal}
-                inputProps={{ inputMode: 'decimal' }} 
-              />
-            </Box>
-            <TextField 
-              label="Preço Comanda (R$)" fullWidth type="text" value={novoProduto.preco} 
-              onChange={(e) => setNovoProduto({ ...novoProduto, preco: e.target.value })} 
-              onKeyDown={blockInvalidDecimal}
-              inputProps={{ inputMode: 'decimal' }} 
-            />
-            <ProductImagePicker
-              image={novoProduto.imagem}
-              onChange={(imagem) => setNovoProduto((produto) => ({ ...produto, imagem }))}
-            />
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setModalOpen(false)}>Cancelar</Button>
-          <Button variant="contained" onClick={handleCadastrarNovoProduto}>Salvar</Button>
-        </DialogActions>
-      </Dialog>
     </>
   );
 }

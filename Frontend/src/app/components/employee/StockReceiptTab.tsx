@@ -35,7 +35,11 @@ export default function StockReceiptTab() {
       const resposta = await fetch(apiUrl('/api/produtos'));
       if (resposta.ok) {
         const dados = await resposta.json();
-        setProductList(Array.isArray(dados) ? dados : dados.produtos || []);
+        const produtos = Array.isArray(dados) ? dados : dados.produtos || [];
+        setProductList(produtos.sort((a: any, b: any) =>
+          String(a.nome ?? '').localeCompare(String(b.nome ?? ''), 'pt-BR', { sensitivity: 'base', numeric: true })
+          || String(a.lote ?? '1').localeCompare(String(b.lote ?? '1'), 'pt-BR', { numeric: true })
+        ));
       }
     } catch (erro) { toast.error('Erro de conexão.'); }
   };

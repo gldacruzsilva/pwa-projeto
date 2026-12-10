@@ -33,6 +33,7 @@ export default function SalesPage() {
       <Box className="flex-1 overflow-auto">
         <Box hidden={activeTab !== 0}>
           <OrdersListTab
+            isActive={activeTab === 0}
             initialOrderId={orderToOpen}
             onOrderOpened={handleOrderOpened}
             onRegisterProduct={(barcode) => navigate('/funcionario/estoque', { state: { initialBarcode: barcode } })}

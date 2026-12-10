@@ -5,7 +5,7 @@ import {
   DialogTitle, DialogContent, DialogActions, TextField, 
   IconButton, Box, Card, CardContent, Divider, useMediaQuery, useTheme, Alert, Tooltip
 } from '@mui/material';
-import { Edit, Delete, RestoreFromTrash, Info, HelpOutline } from '@mui/icons-material';
+import { Edit, Delete, RestoreFromTrash, Info, HelpOutline, AddCircleOutline } from '@mui/icons-material';
 import { toast } from 'sonner';
 import ProductImagePicker from '../../components/ProductImagePicker';
 import { apiUrl } from '../../../services/api';
@@ -41,6 +41,8 @@ export default function InventoryPage() {
 
   const [openTrashDialog, setOpenTrashDialog] = useState(false);
   const [trashProducts, setTrashProducts] = useState<Product[]>([]);
+  const [openCreateDialog, setOpenCreateDialog] = useState(false);
+  const [newProduct, setNewProduct] = useState({ code: '', name: '', price: '', costPrice: '', image: '' });
 
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm')); 
@@ -60,7 +62,10 @@ export default function InventoryPage() {
           price: Number(item.preco_venda ?? 0), costPrice: Number(item.preco_custo ?? 0), batch: item.lote || '1',
           image: item.imagem || '',
         }));
-        setProducts(produtosFormatados);
+        setProducts(produtosFormatados.sort((a: Product, b: Product) =>
+          a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base', numeric: true })
+          || a.batch.localeCompare(b.batch, 'pt-BR', { numeric: true })
+        ));
       } else {
         toast.error('Erro na resposta do servidor.');
       }
@@ -82,7 +87,10 @@ export default function InventoryPage() {
           price: Number(item.preco_venda ?? 0), costPrice: Number(item.preco_custo ?? 0), batch: item.lote || '1',
           image: item.imagem || '',
         }));
-        setTrashProducts(produtosFormatados);
+        setTrashProducts(produtosFormatados.sort((a: Product, b: Product) =>
+          a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base', numeric: true })
+          || a.batch.localeCompare(b.batch, 'pt-BR', { numeric: true })
+        ));
       }
     } catch (erro) { toast.error('Erro ao carregar a lixeira.'); }
   };
@@ -141,6 +149,41 @@ export default function InventoryPage() {
     } catch (erro) { toast.error('Erro ao salvar'); }
   };
 
+  const handleCreateProduct = async () => {
+    if (!newProduct.code.trim() || !newProduct.name.trim()) return toast.error('Preencha os campos obrigatórios!');
+    if (Number(newProduct.code) <= 0) return toast.error('O Código não pode ser zero.');
+
+    try {
+      const response = await fetch(`${API_URL}/produtos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          codp: parseInt(newProduct.code, 10),
+          nome: newProduct.name,
+          preco_venda: Number(String(newProduct.price).replace(',', '.')) || 0,
+          preco_custo: Number(String(newProduct.costPrice).replace(',', '.')) || 0,
+          lote: '1',
+          qtde_estoque: 0,
+          imagem: newProduct.image || null,
+          descricao: 'ENTRADA: Cadastro de Novo Produto no Sistema',
+          codu: usuarioLogado.codu,
+        }),
+      });
+
+      if (response.ok) {
+        toast.success('Produto cadastrado!');
+        setOpenCreateDialog(false);
+        setNewProduct({ code: '', name: '', price: '', costPrice: '', image: '' });
+        fetchProducts();
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        toast.error(errorData.detalhe || errorData.mensagem || 'Falha ao cadastrar produto.');
+      }
+    } catch (erro) {
+      toast.error('Erro de conexão ao cadastrar.');
+    }
+  };
+
   const handleOpenDeleteDialog = (product: Product) => {
     setDeletingProduct(product);
     setOpenDeleteDialog(true);
@@ -187,8 +230,15 @@ export default function InventoryPage() {
 
   return (
     <Box>
-      {/* 🟢 2. REMOVIDO O TOOLTIP DAQUI */}
-      <Box mb={4} display="flex" justifyContent="flex-start">
+      <Box mb={4} display="flex" justifyContent="flex-start" gap={2} flexWrap="wrap">
+        <Button
+          variant="outlined"
+          startIcon={<AddCircleOutline />}
+          onClick={() => setOpenCreateDialog(true)}
+          fullWidth={isMobile}
+        >
+          Cadastrar Novo Produto
+        </Button>
         <Button 
           variant="outlined" 
           color="primary" 
@@ -344,6 +394,51 @@ export default function InventoryPage() {
         <DialogActions sx={{ p: 2 }}>
           <Button onClick={handleCloseDialog}>Cancelar</Button>
           <Button onClick={handleSave} variant="contained">Salvar Alterações</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={openCreateDialog} onClose={() => setOpenCreateDialog(false)} maxWidth="sm" fullWidth fullScreen={isMobile}>
+        <DialogTitle>Cadastrar Novo Produto</DialogTitle>
+        <DialogContent dividers>
+          <Box display="flex" flexDirection="column" gap={3} mt={1}>
+            <TextField
+              label="Código (Barras)"
+              fullWidth
+              value={newProduct.code}
+              onChange={(event) => setNewProduct({ ...newProduct, code: event.target.value.replace(/\D/g, '') })}
+              inputProps={{ inputMode: 'numeric' }}
+            />
+            <TextField
+              label="Nome"
+              fullWidth
+              value={newProduct.name}
+              onChange={(event) => setNewProduct({ ...newProduct, name: event.target.value })}
+            />
+            <TextField
+              label="Preço de Custo (R$)"
+              type="number"
+              fullWidth
+              value={newProduct.costPrice}
+              onChange={(event) => setNewProduct({ ...newProduct, costPrice: event.target.value })}
+              inputProps={{ min: 0, step: 0.01 }}
+            />
+            <TextField
+              label="Preço Comanda (R$)"
+              type="number"
+              fullWidth
+              value={newProduct.price}
+              onChange={(event) => setNewProduct({ ...newProduct, price: event.target.value })}
+              inputProps={{ min: 0, step: 0.01 }}
+            />
+            <ProductImagePicker
+              image={newProduct.image}
+              onChange={(image) => setNewProduct((product) => ({ ...product, image }))}
+            />
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpenCreateDialog(false)}>Cancelar</Button>
+          <Button variant="contained" onClick={handleCreateProduct}>Salvar</Button>
         </DialogActions>
       </Dialog>
 

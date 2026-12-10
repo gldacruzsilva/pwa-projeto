@@ -6,7 +6,7 @@ export function validarCodigoBarras(codigo) {
     if (codigo.length !== 8 && codigo.length !== 13) {
         return {
             valido: false,
-            mensagem: 'O código de barras deve ter 8 dígitos (EAN-8) ou 13 dígitos (EAN-13).',
+            mensagem: 'O código de barras é invalido',
             tamanho: codigo.length
         };
     }
@@ -23,7 +23,6 @@ export function validarCodigoBarras(codigo) {
     if (digitoCalculado !== digitoInformado) {
         return {
             valido: false,
-            mensagem: `Dígito verificador inválido: recebido ${digitoInformado}, esperado ${digitoCalculado}.`,
             tamanho: codigo.length,
             digitoInformado,
             digitoCalculado

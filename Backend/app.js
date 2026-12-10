@@ -348,7 +348,7 @@ app.post('/produtos', async (req, res) => {
                 digitoEsperado: validacaoCodigo.digitoCalculado ?? null,
                 motivo: validacaoCodigo.mensagem
             });
-            return res.status(400).json({ detalhe: `Código de barras inválido: ${validacaoCodigo.mensagem}` });
+            return res.status(400).json({ detalhe: `Código de barras inválido.` });
         }
 
         // Bloqueia a reutilização do código para outro produto.
