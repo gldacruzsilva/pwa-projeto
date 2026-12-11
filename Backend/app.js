@@ -8,6 +8,10 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '3mb' }));
 
+app.get('/', (req, res) => {
+    res.status(200).json({ status: 'ok' });
+});
+
 /* ==========================================
    RELATÓRIOS E LOGIN
    ========================================== */
